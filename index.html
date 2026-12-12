@@ -2622,10 +2622,36 @@ async function loadBookings() {
 }
 
 const paxOf = b => parseInt(b.pax, 10) || 1;
+/* Bikram Sambat. One digit per BS month, days - 28, for BS 2070-2090
+   (AD 14 Apr 2013 - 13 Apr 2034). Table taken from the published Nepali
+   calendar data and checked against New Year: 2080-01-01 = 14 Apr 2023,
+   2081-01-01 = 13 Apr 2024, 2082-01-01 = 14 Apr 2025. Outside the range
+   bsDate() returns '' and only the AD date is shown. */
+const BS_TABLE = '333433122122334333212122343432212122343432221123333433212122334333212122343432221122343432221213333433212122334333212122343432221122343432221213334333212122334333212122334332221222343423221222243432221222334333221222234423221222243432221222243432221222';
+const BS_START_YEAR = 2070, BS_START_AD = Date.UTC(2013, 3, 14);
+const BS_MONTHS = ['Baisakh', 'Jestha', 'Asar', 'Shrawan', 'Bhadra', 'Aswin',
+                   'Kartik', 'Mangsir', 'Poush', 'Magh', 'Falgun', 'Chaitra'];
+function bsDate(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+  let days = Math.round(
+    (Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - BS_START_AD) / 86400000);
+  if (days < 0) return '';
+  let y = BS_START_YEAR, m = 0;
+  for (;;) {
+    const i = (y - BS_START_YEAR) * 12 + m;
+    if (i >= BS_TABLE.length) return '';
+    const len = +BS_TABLE[i] + 28;
+    if (days < len) return (days + 1) + ' ' + BS_MONTHS[m] + ' ' + y;
+    days -= len; m++; if (m === 12) { m = 0; y++; }
+  }
+}
+
 function fmtDay(iso) {
   const d = new Date(iso + 'T00:00:00');
-  return isNaN(d) ? 'No travel date'
-    : d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+  if (isNaN(d)) return 'No travel date';
+  const ad = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+  const bs = bsDate(iso);
+  return bs ? ad + ' \u00b7 ' + bs : ad;
 }
 
 function bookingMoney(b) {
